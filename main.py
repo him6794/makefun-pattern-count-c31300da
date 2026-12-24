@@ -45,6 +45,13 @@ def count_patterns(text, patterns):
     trie = {}  # char -> node dict; node may hold '__term__' -> list of pattern indices
     seen = {}
     out = [0] * len(patterns)
+    # Hybrid: on varied alphabets (>=5 distinct letters) a long pattern
+    # is far cheaper with a C find-loop than with big-int ANDs over the
+    # whole text (review cycle 111: 1.735s -> 0.022s on a random 2M
+    # text). Small alphabets keep the trie (find-loop loses there).
+    _long = [p for p in dict.fromkeys(patterns) if len(p) > 64 and len(p) <= n]
+    use_find = bool(_long) and len(set(text)) >= 5
+    _find = text.find
     for idx, pat in enumerate(patterns):
         if len(pat) > n:
             out[idx] = 0
@@ -52,6 +59,15 @@ def count_patterns(text, patterns):
             continue
         if pat in seen:
             out[idx] = seen[pat]
+            continue
+        if use_find and len(pat) > 64:
+            cnt = 0
+            s = _find(pat)
+            while s >= 0:
+                cnt += 1
+                s = _find(pat, s + 1)
+            out[idx] = cnt
+            seen[pat] = cnt
             continue
         node = trie
         for ch in pat:
