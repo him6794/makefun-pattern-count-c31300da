@@ -15,14 +15,25 @@ def count_patterns(text, patterns):
     CHUNK = 65536
     for start in range(0, n, CHUNK):
         chunk = text[start:start + CHUNK]
-        cm = {}
-        for j, ch in enumerate(chunk):
-            cm[ch] = cm.get(ch, 0) | (1 << (len(chunk) - 1 - j))
         shift = n - (start + len(chunk))
-        for ch, bits in cm.items():
-            masks[ch] = masks.get(ch, 0) | (bits << shift)
+        if chunk.isascii():
+            # C-speed per-letter masks: translate letter byte -> '1',
+            # others -> '0', then int(..., 2) puts position j at bit
+            # (len(chunk)-1-j), matching the loop version.
+            for ch in set(chunk):
+                full = bytearray(b'0' * 256)
+                full[ord(ch)] = ord('1')
+                bits = int(chunk.encode('ascii').translate(bytes(full)), 2)
+                masks[ch] = masks.get(ch, 0) | (bits << shift)
+        else:
+            cm = {}
+            for j, ch in enumerate(chunk):
+                cm[ch] = cm.get(ch, 0) | (1 << (len(chunk) - 1 - j))
+            for ch, bits in cm.items():
+                masks[ch] = masks.get(ch, 0) | (bits << shift)
     # bit (n-1-i) corresponds to text position i; shifting a letter mask
     # left by the pattern offset aligns position i+j with i.
+    pop = {ch: m.bit_count() for ch, m in masks.items()}
     results = {}
     out = []
     for pat in patterns:
@@ -33,16 +44,19 @@ def count_patterns(text, patterns):
             results[pat] = 0
             out.append(0)
             continue
-        m = masks.get(pat[0], 0)
-        for j in range(1, len(pat)):
+        m = None
+        for j in sorted(range(len(pat)), key=lambda j: pop.get(pat[j], 0)):
             lm = masks.get(pat[j], 0)
             if not lm:
                 m = 0
                 break
-            m &= lm << j
+            if m is None:
+                m = lm << j
+            else:
+                m &= lm << j
             if not m:
                 break
-        cnt = m.bit_count()
+        cnt = m.bit_count() if m else 0
         results[pat] = cnt
         out.append(cnt)
     return out
