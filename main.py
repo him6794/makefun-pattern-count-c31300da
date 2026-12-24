@@ -15,9 +15,11 @@ def count_patterns(text, patterns):
     # text position i). Chunk masks are built in a plain loop, then
     # shifted into the global mask with one big-int shift per letter.
     masks = {}
+    distinct = set()
     CHUNK = 65536
     for start in range(0, n, CHUNK):
         chunk = text[start:start + CHUNK]
+        distinct.update(set(chunk))
         shift = n - (start + len(chunk))
         if chunk.isascii():
             # C-speed per-letter masks: translate letter byte -> '1',
@@ -50,7 +52,7 @@ def count_patterns(text, patterns):
     # whole text (review cycle 111: 1.735s -> 0.022s on a random 2M
     # text). Small alphabets keep the trie (find-loop loses there).
     _long = [p for p in dict.fromkeys(patterns) if len(p) > 64 and len(p) <= n]
-    use_find = bool(_long) and len(set(text)) >= 5
+    use_find = bool(_long) and len(distinct) >= 5
     _find = text.find
     for idx, pat in enumerate(patterns):
         if len(pat) > n:
