@@ -42,32 +42,38 @@ def count_patterns(text, patterns):
                 masks[ch] = masks.get(ch, 0) | (bits << shift)
     # bit (n-1-i) corresponds to text position i; shifting a letter mask
     # left by the pattern offset aligns position i+j with i.
-    pop = {ch: m.bit_count() for ch, m in masks.items()}
-    results = {}
-    out = []
-    for pat in patterns:
-        if pat in results:
-            out.append(results[pat])
-            continue
+    trie = {}  # char -> node dict; node may hold '__term__' -> list of pattern indices
+    seen = {}
+    out = [0] * len(patterns)
+    for idx, pat in enumerate(patterns):
         if len(pat) > n:
-            results[pat] = 0
-            out.append(0)
+            out[idx] = 0
+            seen[pat] = 0
             continue
-        m = None
-        for j in sorted(range(len(pat)), key=lambda j: pop.get(pat[j], 0)):
-            lm = masks.get(pat[j], 0)
-            if not lm:
-                m = 0
-                break
-            if m is None:
-                m = lm << j
-            else:
-                m &= lm << j
-            if not m:
-                break
-        cnt = m.bit_count() if m else 0
-        results[pat] = cnt
-        out.append(cnt)
+        if pat in seen:
+            out[idx] = seen[pat]
+            continue
+        node = trie
+        for ch in pat:
+            node = node.setdefault(ch, {})
+        node.setdefault('__term__', []).append(idx)
+    stack = [(trie, None, 0)]
+    while stack:
+        node, m, depth = stack.pop()
+        terms = node.get('__term__')
+        if terms is not None:
+            cnt = m.bit_count() if m else 0
+            for idx in terms:
+                out[idx] = cnt
+                seen[patterns[idx]] = cnt
+        if m == 0:
+            continue
+        for ch, child in node.items():
+            if ch == '__term__':
+                continue
+            lm = masks.get(ch)
+            if lm:
+                stack.append((child, (m & (lm << depth)) if m else (lm << depth), depth + 1))
     return out
 
 def main():
