@@ -1,5 +1,8 @@
 import os
 
+# Per-char translate tables (byte -> '1' for the char, '0' else), built once.
+_TABLES = {}
+
 def count_patterns(text, patterns):
     """Count overlapping occurrences of each pattern in text.
     Big-int method: one bitmask per letter over text positions; a
@@ -19,11 +22,17 @@ def count_patterns(text, patterns):
         if chunk.isascii():
             # C-speed per-letter masks: translate letter byte -> '1',
             # others -> '0', then int(..., 2) puts position j at bit
-            # (len(chunk)-1-j), matching the loop version.
+            # (len(chunk)-1-j), matching the loop version. Encode the
+            # chunk once and reuse the per-char table.
+            cb = chunk.encode('ascii')
             for ch in set(chunk):
-                full = bytearray(b'0' * 256)
-                full[ord(ch)] = ord('1')
-                bits = int(chunk.encode('ascii').translate(bytes(full)), 2)
+                tbl = _TABLES.get(ch)
+                if tbl is None:
+                    full = bytearray(b'0' * 256)
+                    full[ord(ch)] = ord('1')
+                    tbl = bytes(full)
+                    _TABLES[ch] = tbl
+                bits = int(cb.translate(tbl), 2)
                 masks[ch] = masks.get(ch, 0) | (bits << shift)
         else:
             cm = {}
