@@ -66,7 +66,7 @@ def count_patterns(text, patterns):
         if pat in seen:
             out[idx] = seen[pat]
             continue
-        if use_find and len(pat) > 64:
+        if use_find and len(pat) > 16:
             cnt = 0
             s = _find(pat)
             while s >= 0:
