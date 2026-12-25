@@ -16,6 +16,9 @@ def count_patterns(text, patterns):
     # shifted into the global mask with one big-int shift per letter.
     masks = {}
     distinct = set()
+    needed = set()
+    for _p in patterns:
+        if 0 < len(_p) <= n: needed.update(_p)
     CHUNK = 65536
     for start in range(0, n, CHUNK):
         chunk = text[start:start + CHUNK]
@@ -27,7 +30,7 @@ def count_patterns(text, patterns):
             # (len(chunk)-1-j), matching the loop version. Encode the
             # chunk once and reuse the per-char table.
             cb = chunk.encode('ascii')
-            for ch in set(chunk):
+            for ch in set(chunk) & needed:
                 tbl = _TABLES.get(ch)
                 if tbl is None:
                     full = bytearray(b'0' * 256)
@@ -39,7 +42,8 @@ def count_patterns(text, patterns):
         else:
             cm = {}
             for j, ch in enumerate(chunk):
-                cm[ch] = cm.get(ch, 0) | (1 << (len(chunk) - 1 - j))
+                if ch in needed:
+                    cm[ch] = cm.get(ch, 0) | (1 << (len(chunk) - 1 - j))
             for ch, bits in cm.items():
                 masks[ch] = masks.get(ch, 0) | (bits << shift)
     # bit (n-1-i) corresponds to text position i; shifting a letter mask
